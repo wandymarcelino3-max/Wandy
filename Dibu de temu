@@ -1,0 +1,381 @@
+-- Dibu de temun v3 - Head Lock (LocalScript en StarterPlayerScripts)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+
+local CONFIG = {
+	aimbotActivo = false,
+	espActivo = true,
+	ignorarEquipo = true,
+	radioFov = 140,
+	pegadoDirecto = true,      -- true = pega directo a la cabeza; false = usa suavizado rápido
+	rapidezSeguimiento = 45,   -- Solo se usa si pegadoDirecto = false
+	alturaTag = 1.6,
+}
+
+local cabezaObjetivo = nil
+local menuMinimizado = false
+
+-- ScreenGui
+local gui = Instance.new("ScreenGui")
+gui.Name = "DibuDeTemun"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local espFolder = Instance.new("Folder")
+espFolder.Name = "EspPlayers"
+espFolder.Parent = gui
+
+-- Círculo FOV
+local circle = Instance.new("Frame")
+circle.Name = "FovCircle"
+circle.AnchorPoint = Vector2.new(0.5, 0.5)
+circle.Position = UDim2.new(0.5, 0, 0.5, 0)
+circle.Size = UDim2.new(0, CONFIG.radioFov * 2, 0, CONFIG.radioFov * 2)
+circle.BackgroundTransparency = 1
+circle.Visible = CONFIG.aimbotActivo
+circle.Parent = gui
+Instance.new("UICorner", circle).CornerRadius = UDim.new(1, 0)
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(0, 220, 255)
+stroke.Thickness = 2
+stroke.Transparency = 0.2
+stroke.Parent = circle
+
+-- Menú
+local menu = Instance.new("Frame")
+menu.Name = "MainMenu"
+menu.Size = UDim2.new(0, 235, 0, 168)
+menu.Position = UDim2.new(0.05, 0, 0.3, 0)
+menu.BackgroundColor3 = Color3.fromRGB(22, 25, 33)
+menu.BorderSizePixel = 0
+menu.Active = true
+menu.Draggable = true
+menu.Parent = gui
+Instance.new("UICorner", menu).CornerRadius = UDim.new(0, 10)
+
+local menuStroke = Instance.new("UIStroke")
+menuStroke.Color = Color3.fromRGB(52, 58, 74)
+menuStroke.Thickness = 1
+menuStroke.Parent = menu
+
+local titulo = Instance.new("TextLabel")
+titulo.Size = UDim2.new(1, -44, 0, 28)
+titulo.Position = UDim2.new(0, 10, 0, 4)
+titulo.BackgroundTransparency = 1
+titulo.Text = "Dibu de temun"
+titulo.TextColor3 = Color3.fromRGB(245, 247, 250)
+titulo.Font = Enum.Font.GothamBold
+titulo.TextSize = 14
+titulo.TextXAlignment = Enum.TextXAlignment.Left
+titulo.Parent = menu
+
+local btnMin = Instance.new("TextButton")
+btnMin.Size = UDim2.new(0, 24, 0, 24)
+btnMin.Position = UDim2.new(1, -32, 0, 6)
+btnMin.BackgroundColor3 = Color3.fromRGB(40, 45, 58)
+btnMin.Text = "-"
+btnMin.TextColor3 = Color3.new(1, 1, 1)
+btnMin.Font = Enum.Font.GothamBold
+btnMin.TextSize = 14
+btnMin.Parent = menu
+Instance.new("UICorner", btnMin).CornerRadius = UDim.new(0, 6)
+
+local contenido = Instance.new("Frame")
+contenido.Name = "Content"
+contenido.Size = UDim2.new(1, 0, 1, -32)
+contenido.Position = UDim2.new(0, 0, 0, 32)
+contenido.BackgroundTransparency = 1
+contenido.Parent = menu
+
+local btnAim = Instance.new("TextButton")
+btnAim.Size = UDim2.new(1, -16, 0, 34)
+btnAim.Position = UDim2.new(0, 8, 0, 4)
+btnAim.BackgroundColor3 = Color3.fromRGB(60, 66, 82)
+btnAim.Text = "Aimbot Head: OFF"
+btnAim.TextColor3 = Color3.new(1, 1, 1)
+btnAim.Font = Enum.Font.GothamBold
+btnAim.TextSize = 12
+btnAim.Parent = contenido
+Instance.new("UICorner", btnAim).CornerRadius = UDim.new(0, 8)
+
+local btnModo = Instance.new("TextButton")
+btnModo.Size = UDim2.new(1, -16, 0, 34)
+btnModo.Position = UDim2.new(0, 8, 0, 44)
+btnModo.BackgroundColor3 = Color3.fromRGB(0, 145, 215)
+btnModo.Text = "Modo: Pegado Directo"
+btnModo.TextColor3 = Color3.new(1, 1, 1)
+btnModo.Font = Enum.Font.GothamBold
+btnModo.TextSize = 12
+btnModo.Parent = contenido
+Instance.new("UICorner", btnModo).CornerRadius = UDim.new(0, 8)
+
+local btnEsp = Instance.new("TextButton")
+btnEsp.Size = UDim2.new(1, -16, 0, 34)
+btnEsp.Position = UDim2.new(0, 8, 0, 84)
+btnEsp.BackgroundColor3 = Color3.fromRGB(46, 160, 67)
+btnEsp.Text = "User / Vida / Arma: ON"
+btnEsp.TextColor3 = Color3.new(1, 1, 1)
+btnEsp.Font = Enum.Font.GothamBold
+btnEsp.TextSize = 12
+btnEsp.Parent = contenido
+Instance.new("UICorner", btnEsp).CornerRadius = UDim.new(0, 8)
+
+local function actualizarBotones()
+	btnAim.Text = CONFIG.aimbotActivo and "Aimbot Head: ON" or "Aimbot Head: OFF"
+	btnAim.BackgroundColor3 = CONFIG.aimbotActivo and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(60, 66, 82)
+	circle.Visible = CONFIG.aimbotActivo
+
+	btnModo.Text = CONFIG.pegadoDirecto and "Modo: Pegado Directo" or "Modo: Rápido"
+	btnModo.BackgroundColor3 = CONFIG.pegadoDirecto and Color3.fromRGB(0, 145, 215) or Color3.fromRGB(95, 75, 165)
+
+	btnEsp.Text = CONFIG.espActivo and "User / Vida / Arma: ON" or "User / Vida / Arma: OFF"
+	btnEsp.BackgroundColor3 = CONFIG.espActivo and Color3.fromRGB(46, 160, 67) or Color3.fromRGB(60, 66, 82)
+end
+
+btnAim.MouseButton1Click:Connect(function()
+	CONFIG.aimbotActivo = not CONFIG.aimbotActivo
+	if not CONFIG.aimbotActivo then
+		cabezaObjetivo = nil
+	end
+	actualizarBotones()
+end)
+
+btnModo.MouseButton1Click:Connect(function()
+	CONFIG.pegadoDirecto = not CONFIG.pegadoDirecto
+	actualizarBotones()
+end)
+
+btnEsp.MouseButton1Click:Connect(function()
+	CONFIG.espActivo = not CONFIG.espActivo
+	actualizarBotones()
+end)
+
+btnMin.MouseButton1Click:Connect(function()
+	menuMinimizado = not menuMinimizado
+	contenido.Visible = not menuMinimizado
+	btnMin.Text = menuMinimizado and "+" or "-"
+	menu.Size = menuMinimizado and UDim2.new(0, 235, 0, 36) or UDim2.new(0, 235, 0, 168)
+end)
+
+-- Funciones auxiliares
+local function esEnemigoValido(otroJugador)
+	if not otroJugador or otroJugador == player then
+		return false
+	end
+	if CONFIG.ignorarEquipo and player.Team and otroJugador.Team and player.Team == otroJugador.Team then
+		return false
+	end
+	return true
+end
+
+local function armaEnMano(char)
+	if not char then return nil end
+	return char:FindFirstChildOfClass("Tool")
+end
+
+local function obtenerCabeza(char)
+	if not char then return nil end
+	local head = char:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		return head
+	end
+	return nil
+end
+
+local function colorPorVida(pct)
+	if pct > 0.6 then
+		return Color3.fromRGB(120, 255, 160)
+	elseif pct > 0.3 then
+		return Color3.fromRGB(255, 215, 90)
+	else
+		return Color3.fromRGB(255, 95, 95)
+	end
+end
+
+-- ESP
+local tags = {}
+
+local function crearTag(p)
+	if p == player then return end
+	if tags[p] and tags[p].frame then
+		tags[p].frame:Destroy()
+	end
+
+	local frame = Instance.new("Frame")
+	frame.AnchorPoint = Vector2.new(0.5, 1)
+	frame.Size = UDim2.new(0, 168, 0, 48)
+	frame.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
+	frame.BackgroundTransparency = 0.22
+	frame.BorderSizePixel = 0
+	frame.Visible = false
+	frame.Parent = espFolder
+	Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 6)
+
+	local userLbl = Instance.new("TextLabel")
+	userLbl.Size = UDim2.new(1, -8, 0, 15)
+	userLbl.Position = UDim2.new(0, 4, 0, 2)
+	userLbl.BackgroundTransparency = 1
+	userLbl.Text = "@" .. p.Name
+	userLbl.TextColor3 = Color3.new(1, 1, 1)
+	userLbl.Font = Enum.Font.GothamBold
+	userLbl.TextSize = 11
+	userLbl.TextXAlignment = Enum.TextXAlignment.Left
+	userLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	userLbl.Parent = frame
+
+	local vidaLbl = Instance.new("TextLabel")
+	vidaLbl.Size = UDim2.new(1, -8, 0, 14)
+	vidaLbl.Position = UDim2.new(0, 4, 0, 17)
+	vidaLbl.BackgroundTransparency = 1
+	vidaLbl.Text = "Vida: --"
+	vidaLbl.TextColor3 = Color3.fromRGB(120, 255, 160)
+	vidaLbl.Font = Enum.Font.GothamMedium
+	vidaLbl.TextSize = 10
+	vidaLbl.TextXAlignment = Enum.TextXAlignment.Left
+	vidaLbl.Parent = frame
+
+	local armaLbl = Instance.new("TextLabel")
+	armaLbl.Size = UDim2.new(1, -8, 0, 14)
+	armaLbl.Position = UDim2.new(0, 4, 0, 31)
+	armaLbl.BackgroundTransparency = 1
+	armaLbl.Text = "Arma: Sin arma"
+	armaLbl.TextColor3 = Color3.fromRGB(255, 210, 90)
+	armaLbl.Font = Enum.Font.Gotham
+	armaLbl.TextSize = 10
+	armaLbl.TextXAlignment = Enum.TextXAlignment.Left
+	armaLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	armaLbl.Parent = frame
+
+	tags[p] = {
+		frame = frame,
+		userLbl = userLbl,
+		vidaLbl = vidaLbl,
+		armaLbl = armaLbl,
+	}
+end
+
+for _, p in ipairs(Players:GetPlayers()) do
+	crearTag(p)
+end
+
+Players.PlayerAdded:Connect(crearTag)
+Players.PlayerRemoving:Connect(function(p)
+	if tags[p] and tags[p].frame then
+		tags[p].frame:Destroy()
+	end
+	tags[p] = nil
+end)
+
+local function buscarMejorCabeza(cam, centro)
+	local mejorHead = nil
+	local mejorDist = CONFIG.radioFov
+
+	for _, p in ipairs(Players:GetPlayers()) do
+		if esEnemigoValido(p) then
+			local c = p.Character
+			local hum = c and c:FindFirstChildOfClass("Humanoid")
+			local head = obtenerCabeza(c)
+
+			if hum and hum.Health > 0 and head then
+				local pos, vis = cam:WorldToViewportPoint(head.Position)
+				if vis and pos.Z > 0 then
+					local distScreen = (Vector2.new(pos.X, pos.Y) - centro).Magnitude
+					if distScreen <= mejorDist then
+						mejorDist = distScreen
+						mejorHead = head
+					end
+				end
+			end
+		end
+	end
+
+	return mejorHead
+end
+
+RunService.RenderStepped:Connect(function(dt)
+	local cam = Workspace.CurrentCamera
+	if not cam then return end
+
+	local miChar = player.Character
+	local miRoot = miChar and miChar:FindFirstChild("HumanoidRootPart")
+
+	-- Actualizar ESP
+	for p, t in pairs(tags) do
+		local c = p.Character
+		local hum = c and c:FindFirstChildOfClass("Humanoid")
+		local head = obtenerCabeza(c)
+		local root = c and c:FindFirstChild("HumanoidRootPart")
+
+		if CONFIG.espActivo and esEnemigoValido(p) and c and hum and hum.Health > 0 and head then
+			local pos, vis = cam:WorldToViewportPoint(head.Position + Vector3.new(0, CONFIG.alturaTag, 0))
+			if vis and pos.Z > 0 then
+				local tool = armaEnMano(c)
+				local maxHp = math.max(hum.MaxHealth, 1)
+				local pct = math.clamp(hum.Health / maxHp, 0, 1)
+				local distText = ""
+
+				if miRoot and root then
+					local studs = math.floor((miRoot.Position - root.Position).Magnitude)
+					distText = string.format(" · %d st", studs)
+				end
+
+				t.frame.Position = UDim2.new(0, pos.X, 0, pos.Y)
+				t.frame.Visible = true
+				t.userLbl.Text = "@" .. p.Name .. distText
+				t.vidaLbl.Text = string.format("Vida: %d/%d", math.floor(hum.Health), math.floor(hum.MaxHealth))
+				t.vidaLbl.TextColor3 = colorPorVida(pct)
+				t.armaLbl.Text = "Arma: " .. (tool and tool.Name or "Sin arma")
+			else
+				t.frame.Visible = false
+			end
+		else
+			t.frame.Visible = false
+		end
+	end
+
+	-- Seguimiento pegado a la cabeza al tener arma en mano
+	if not CONFIG.aimbotActivo or not armaEnMano(miChar) then
+		cabezaObjetivo = nil
+		return
+	end
+
+	local centro = Vector2.new(cam.ViewportSize.X * 0.5, cam.ViewportSize.Y * 0.5)
+
+	if cabezaObjetivo then
+		local charObj = cabezaObjetivo.Parent
+		local humObj = charObj and charObj:FindFirstChildOfClass("Humanoid")
+		local jugadorObj = charObj and Players:GetPlayerFromCharacter(charObj)
+		local posObj, visObj = cam:WorldToViewportPoint(cabezaObjetivo.Position)
+		local distFov = visObj and (Vector2.new(posObj.X, posObj.Y) - centro).Magnitude or math.huge
+
+		if not cabezaObjetivo:IsDescendantOf(Workspace)
+			or not humObj
+			or humObj.Health <= 0
+			or not esEnemigoValido(jugadorObj)
+			or not visObj
+			or posObj.Z <= 0
+			or distFov > CONFIG.radioFov then
+			cabezaObjetivo = nil
+		end
+	end
+
+	if not cabezaObjetivo then
+		cabezaObjetivo = buscarMejorCabeza(cam, centro)
+	end
+
+	if cabezaObjetivo then
+		local metaCFrame = CFrame.lookAt(cam.CFrame.Position, cabezaObjetivo.Position)
+		if CONFIG.pegadoDirecto then
+			cam.CFrame = metaCFrame
+		else
+			local alpha = 1 - math.exp(-CONFIG.rapidezSeguimiento * math.clamp(dt, 0, 0.1))
+			cam.CFrame = cam.CFrame:Lerp(metaCFrame, alpha)
+		end
+	end
+end)
