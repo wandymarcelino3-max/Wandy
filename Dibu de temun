@@ -1,0 +1,136 @@
+local KEYS = {
+	["TEMUN-1DIA"]  = 1 * 86400,   -- 1 día (86400 segundos)
+	["TEMUN-2DIAS"] = 2 * 86400,   -- 2 días
+	["TEMUN-3DIAS"] = 3 * 86400,   -- 3 días
+	["TEMUN-1MES"]  = 30 * 86400,  -- 1 mes (30 días)
+	["TEMUN-PERMA"] = "perma"      -- Permanente (nunca vence)
+}
+
+local SAVE_FILE = "temun_key_data.txt"
+
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local function runMainScript()
+	loadstring(game:HttpGet("https://gist.githubusercontent.com/wandymarcelino3-max/2716cde40dff6af5206dd2dc73c540dc/raw/e4873c38b7c84781f31b198535af8c22950d0c1f/Dibu%2520de%2520temun"))()
+end
+
+local function checkKey(inputKey)
+	local duration = KEYS[inputKey]
+	if not duration then
+		return false, "Key incorrecta"
+	end
+
+	if duration == "perma" then
+		return true, "Key permanente válida"
+	end
+
+	local now = os.time()
+	local savedKey, startTime
+
+	if isfile and readfile and isfile(SAVE_FILE) then
+		local content = readfile(SAVE_FILE)
+		savedKey, startTime = content:match("^(.-)|(%d+)$")
+		startTime = tonumber(startTime)
+	end
+
+	if savedKey == inputKey and startTime then
+		if (now - startTime) >= duration then
+			return false, "Key expirada"
+		else
+			local remaining = math.ceil((duration - (now - startTime)) / 3600)
+			return true, "Válida (" .. remaining .. "h restantes)"
+		end
+	else
+		if writefile then
+			writefile(SAVE_FILE, inputKey .. "|" .. tostring(now))
+		end
+		return true, "Key activada"
+	end
+end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "KeySystemGui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 290, 0, 165)
+frame.Position = UDim2.new(0.5, -145, 0.5, -82)
+frame.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = screenGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = frame
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -20, 0, 32)
+title.Position = UDim2.new(0, 10, 0, 8)
+title.BackgroundTransparency = 1
+title.Text = "Key System"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextSize = 18
+title.Font = Enum.Font.GothamBold
+title.Parent = frame
+
+local textBox = Instance.new("TextBox")
+textBox.Size = UDim2.new(1, -24, 0, 38)
+textBox.Position = UDim2.new(0, 12, 0, 46)
+textBox.BackgroundColor3 = Color3.fromRGB(40, 40, 48)
+textBox.BorderSizePixel = 0
+textBox.PlaceholderText = "Escribe tu key aquí..."
+textBox.Text = ""
+textBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+textBox.PlaceholderColor3 = Color3.fromRGB(150, 150, 160)
+textBox.TextSize = 14
+textBox.Font = Enum.Font.Gotham
+textBox.ClearTextOnFocus = false
+textBox.Parent = frame
+
+local boxCorner = Instance.new("UICorner")
+boxCorner.CornerRadius = UDim.new(0, 8)
+boxCorner.Parent = textBox
+
+local button = Instance.new("TextButton")
+button.Size = UDim2.new(1, -24, 0, 36)
+button.Position = UDim2.new(0, 12, 0, 92)
+button.BackgroundColor3 = Color3.fromRGB(0, 140, 255)
+button.BorderSizePixel = 0
+button.Text = "Verificar Key"
+button.TextColor3 = Color3.fromRGB(255, 255, 255)
+button.TextSize = 15
+button.Font = Enum.Font.GothamBold
+button.Parent = frame
+
+local btnCorner = Instance.new("UICorner")
+btnCorner.CornerRadius = UDim.new(0, 8)
+btnCorner.Parent = button
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(1, -24, 0, 20)
+statusLabel.Position = UDim2.new(0, 12, 1, -26)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = ""
+statusLabel.TextColor3 = Color3.fromRGB(255, 90, 90)
+statusLabel.TextSize = 12
+statusLabel.Font = Enum.Font.Gotham
+statusLabel.Parent = frame
+
+button.MouseButton1Click:Connect(function()
+	local valid, msg = checkKey(textBox.Text)
+	if valid then
+		statusLabel.TextColor3 = Color3.fromRGB(80, 230, 120)
+		statusLabel.Text = msg
+		task.wait(0.4)
+		screenGui:Destroy()
+		runMainScript()
+	else
+		statusLabel.TextColor3 = Color3.fromRGB(255, 90, 90)
+		statusLabel.Text = msg
+	end
+end)
